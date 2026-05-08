@@ -1,0 +1,35 @@
+{
+    "name": "sticky-notes",
+    "version": "1.0.0",
+    "description": "Context-aware sticky notes that follow your apps",
+    "author": "Adarsh Pandey",
+    "main": "main.js",
+    "scripts": {
+        "start": "electron .",
+        "build": "npx @electron/packager . \"Sticky Notes\" --platform=win32 --arch=x64 --out=dist --overwrite --no-asar --icon=sticky-note-icon.ico"
+    },
+    "build": {
+        "appId": "com.adarsh.stickynotes",
+        "productName": "Sticky Notes",
+        "files": [
+            "main.js",
+            "note.js",
+            "note.html",
+            "note.css",
+            "sticky-note-icon.ico"
+        ],
+        "win": {
+            "target": "nsis",
+            "icon": "sticky-note-icon.ico"
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true
+        }
+    },
+    "devDependencies": {
+        "electron": "^29.0.0",
+        "electron-builder": "^24.0.0",
+        "png-to-ico": "^3.0.1"
+    }
+}

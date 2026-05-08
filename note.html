@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="note.css">
+</head>
+
+<body>
+    <div id="titlebar">
+        <div id="drag-area">⠿ Sticky Note</div>
+        <div id="controls">
+            <div id="color-picker">
+                <span class="color-dot" style="background:#fff9a3" data-color="#fff9a3"></span>
+                <span class="color-dot" style="background:#ffcf77" data-color="#ffcf77"></span>
+                <span class="color-dot" style="background:#b5ead7" data-color="#b5ead7"></span>
+                <span class="color-dot" style="background:#c7ceea" data-color="#c7ceea"></span>
+                <span class="color-dot" style="background:#ffc8dd" data-color="#ffc8dd"></span>
+            </div>
+            <button id="delete-btn" title="Delete note">✕</button>
+        </div>
+    </div>
+    <textarea id="note-text" placeholder="Type your note..."
+        spellcheck="false"
+        autocorrect="off"
+        autocapitalize="off"
+        autocomplete="off"
+        data-gramm="false"
+        data-gramm_editor="false"
+        data-enable-grammarly="false"></textarea>
+    <script src="note.js"></script>
+</body>
+
+</html>
