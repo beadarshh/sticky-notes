@@ -141,8 +141,8 @@ Please keep PRs focused — one feature or fix per PR.
 
 **Adarsh Pandey**
 
-- GitHub: [@adarshpandey](https://github.com/adarshpandey)
-- Email: adarsh@example.com
+- GitHub: [@beadarshh](https://github.com/beadarshh)
+- Email: aadarshpandey9@gmail.com
 
 Feel free to open an issue for bugs, suggestions, or questions.
 
