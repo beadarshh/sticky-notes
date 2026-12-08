@@ -1,16 +1,26 @@
 const { ipcRenderer } = require('electron');
+const { createMarks } = require('./marks');
 
 let noteId = null;
 const textarea = document.getElementById('note-text');
+const pen = createMarks({ textarea, svg: document.getElementById('marks'), onChange: triggerSave });
 
 // ---------------------------------------------------------------------------
 // Load note data from main process
 // ---------------------------------------------------------------------------
+const titleInput = document.getElementById('note-title');
+const setPaper   = color => document.documentElement.style.setProperty('--paper', color);
+
 ipcRenderer.on('load-note', (_, note) => {
     noteId = note.id;
-    document.body.style.background = note.color;
+    setPaper(note.color);
+    // Each note sits a little crooked, the same way every time it opens
+    const tilt = ((Number(note.id) % 7) - 3) * 0.35;
+    document.documentElement.style.setProperty('--tilt', `${tilt}deg`);
+    titleInput.value = note.title || '';
     textarea.value = note.text || '';
     textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+    pen.load(note.marks);
     // For new notes: wait a tick for the window to get OS-level focus, then focus textarea
     if (note.isNew) {
         setTimeout(() => textarea.focus(), 100);
@@ -24,10 +34,21 @@ let saveTimer;
 function triggerSave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-        ipcRenderer.send('update-text', { id: noteId, text: textarea.value });
+        ipcRenderer.send('update-text', { id: noteId, text: textarea.value, marks: pen.list() });
     }, 400);
 }
-textarea.addEventListener('input', triggerSave);
+textarea.addEventListener('input', () => { pen.sync(); triggerSave(); });
+
+let titleTimer;
+titleInput.addEventListener('input', () => {
+    clearTimeout(titleTimer);
+    titleTimer = setTimeout(() => {
+        ipcRenderer.send('update-title', { id: noteId, title: titleInput.value });
+    }, 400);
+});
+titleInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); textarea.focus(); }
+});
 
 // ---------------------------------------------------------------------------
 // Smart editor — all keyboard magic lives here
@@ -42,6 +63,18 @@ textarea.addEventListener('keydown', e => {
     const end   = textarea.selectionEnd;
 
     // -----------------------------------------------------------------------
+    // Ctrl+D → cross out, Ctrl+B → red box (selection, or the current line)
+    // -----------------------------------------------------------------------
+    if (e.ctrlKey && !e.altKey && !e.shiftKey) {
+        const type = { d: 'done', b: 'important' }[e.key.toLowerCase()];
+        if (type) {
+            e.preventDefault();
+            pen.toggle(type, start, end);
+            return;
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // TAB → insert 4 spaces (never lose focus)
     // -----------------------------------------------------------------------
     if (e.key === 'Tab') {
@@ -49,6 +82,18 @@ textarea.addEventListener('keydown', e => {
         const indent = '    ';
         insert(start, end, indent, indent.length);
         return;
+    }
+
+    // -----------------------------------------------------------------------
+    // "- " or "* " at the start of a line → a round bullet
+    // -----------------------------------------------------------------------
+    if (e.key === ' ' && start === end) {
+        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+        if (/^\s*[*\-]$/.test(val.substring(lineStart, start))) {
+            e.preventDefault();
+            insert(start - 1, end, '• ', 2);
+            return;
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -78,8 +123,8 @@ textarea.addEventListener('keydown', e => {
             return;
         }
 
-        // Bullet list: "   * some text" or "   - some text"
-        const bulletMatch = line.match(/^(\s*)([*\-])\s+(.*)/);
+        // Bullet list: "   • some text" (older notes may use * or -)
+        const bulletMatch = line.match(/^(\s*)([*\-•])\s+(.*)/);
         if (bulletMatch) {
             e.preventDefault();
             const [, indent, bullet, content] = bulletMatch;
@@ -171,15 +216,37 @@ function insert(start, end, text, cursorOffset) {
 function setVal(newVal, cursorPos) {
     textarea.value = newVal;
     textarea.selectionStart = textarea.selectionEnd = cursorPos;
+    pen.sync();         // setting .value fires no 'input' event
+    triggerSave();
+}
+
+// ---------------------------------------------------------------------------
+// Pen marks: click a bullet to cross its line out, right-click it to box it
+// ---------------------------------------------------------------------------
+textarea.addEventListener('mousedown', e => {
+    const type = { 0: 'done', 2: 'important' }[e.button];
+    const at = type ? pen.bulletAt(e.offsetX, e.offsetY) : -1;
+    if (at === -1) return;
+    e.preventDefault();             // leave the cursor where it is
+    pen.toggle(type, at, at);
+});
+textarea.addEventListener('mousemove', e => {
+    textarea.style.cursor = pen.bulletAt(e.offsetX, e.offsetY) === -1 ? '' : 'pointer';
+});
+textarea.addEventListener('scroll', pen.draw);
+window.addEventListener('resize', pen.draw);
+
+for (const [button, type] of [['done-btn', 'done'], ['box-btn', 'important']]) {
+    const el = document.getElementById(button);
+    el.addEventListener('mousedown', e => e.preventDefault());     // keep the selection
+    el.addEventListener('click', () => pen.toggle(type, textarea.selectionStart, textarea.selectionEnd));
 }
 
 // ---------------------------------------------------------------------------
 // Delete button
 // ---------------------------------------------------------------------------
 document.getElementById('delete-btn').addEventListener('click', () => {
-    if (confirm('Delete this note?')) {
-        ipcRenderer.send('delete-note', noteId);
-    }
+    ipcRenderer.send('delete-note', noteId);
 });
 
 // ---------------------------------------------------------------------------
@@ -188,7 +255,33 @@ document.getElementById('delete-btn').addEventListener('click', () => {
 document.querySelectorAll('.color-dot').forEach(dot => {
     dot.addEventListener('click', () => {
         const color = dot.dataset.color;
-        document.body.style.background = color;
+        setPaper(color);
         ipcRenderer.send('change-color', { id: noteId, color });
     });
 });
+
+// ---------------------------------------------------------------------------
+// Resize grip — see-through windows can't be resized by their edges on Windows
+// ---------------------------------------------------------------------------
+const grip = document.getElementById('resize-grip');
+let resizeFrom = null;
+
+grip.addEventListener('pointerdown', e => {
+    grip.setPointerCapture(e.pointerId);
+    resizeFrom = {
+        mouseX: e.screenX, mouseY: e.screenY,
+        x: window.screenX, y: window.screenY,
+        width: window.outerWidth, height: window.outerHeight,
+    };
+});
+grip.addEventListener('pointermove', e => {
+    if (!resizeFrom) return;
+    ipcRenderer.send('resize-note', {
+        id: noteId,
+        x: resizeFrom.x,
+        y: resizeFrom.y,
+        width:  resizeFrom.width  + e.screenX - resizeFrom.mouseX,
+        height: resizeFrom.height + e.screenY - resizeFrom.mouseY,
+    });
+});
+grip.addEventListener('lostpointercapture', () => { resizeFrom = null; });

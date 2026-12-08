@@ -5,6 +5,7 @@ const {
 const path = require('path');
 const fs   = require('fs');
 const { exec } = require('child_process');
+const { playCrumple, warmUp } = require('./crumple-window');
 
 // ---------------------------------------------------------------------------
 // Storage
@@ -142,8 +143,13 @@ function createNoteWindow(note, showNow = false) {
         x: note.x ?? Math.round(100 + Math.random() * 500),
         y: note.y ?? Math.round(100 + Math.random() * 400),
         frame: false,
+        transparent: true,              // so the paper can tilt and cast a shadow
+        backgroundColor: '#00000000',
+        hasShadow: false,
         alwaysOnTop: true,
-        resizable: true,
+        resizable: false,               // resized with the grip in the corner
+        maximizable: false,
+        fullscreenable: false,
         skipTaskbar: true,
         show: false,
         webPreferences: { nodeIntegration: true, contextIsolation: false },
@@ -167,6 +173,13 @@ function createNoteWindow(note, showNow = false) {
     win.on('move',   () => { if (!win.isDestroyed()) { const [x, y]         = win.getPosition(); updateNote(note.id, { x, y }); } });
     win.on('resize', () => { if (!win.isDestroyed()) { const [width, height] = win.getSize();     updateNote(note.id, { width, height }); } });
 
+    // Alt+F4 does the same as ✕. While quitting, let the window close normally.
+    win.on('close', e => {
+        if (isQuitting) return;
+        e.preventDefault();
+        discardNote(note.id);
+    });
+
     openWindows.set(note.id, win);
     win.on('closed', () => openWindows.delete(note.id));
     return win;
@@ -177,7 +190,7 @@ function createNoteWindow(note, showNow = false) {
 // ---------------------------------------------------------------------------
 function createNewNote() {
     const ownerApp = (lastExternalApp === '__init__') ? 'desktop' : lastExternalApp;
-    const colors   = ['#fff9a3', '#ffcf77', '#b5ead7', '#c7ceea', '#ffc8dd'];
+    const colors   = ['#f9ee74', '#fbc57e', '#c3eaa2', '#e3d1f4', '#f9c4da', '#bbe0f6'];
     const note = {
         id:       Date.now().toString(),
         text:     '',
@@ -195,14 +208,41 @@ function createNewNote() {
 }
 
 // ---------------------------------------------------------------------------
+// Delete a note: crumple it up and drop it off the screen
+// ---------------------------------------------------------------------------
+const discarding = new Set();     // ignore repeat requests for the same note
+let isQuitting = false;
+
+async function discardNote(id) {
+    const win = openWindows.get(id);
+    if (!win || win.isDestroyed() || discarding.has(id)) return;
+    discarding.add(id);
+
+    const note = loadNotes().find(n => n.id === id);
+    saveNotes(loadNotes().filter(n => n.id !== id));
+
+    // The note is already deleted, so a failed animation must not keep it open
+    try { await playCrumple(win, note?.color); }
+    catch (err) { console.error('[StickyNotes] crumple failed:', err); }
+    if (!win.isDestroyed()) win.destroy();
+    discarding.delete(id);
+}
+
+// ---------------------------------------------------------------------------
 // IPC
 // ---------------------------------------------------------------------------
-ipcMain.on('update-text',   (_, { id, text })  => updateNote(id, { text }));
+ipcMain.on('update-text',   (_, { id, text, marks }) => updateNote(id, { text, marks }));
+ipcMain.on('update-title',  (_, { id, title }) => updateNote(id, { title }));
 ipcMain.on('change-color',  (_, { id, color }) => updateNote(id, { color }));
-ipcMain.on('delete-note',   (_, id) => {
-    saveNotes(loadNotes().filter(n => n.id !== id));
+ipcMain.on('delete-note',   (_, id) => discardNote(id));
+ipcMain.on('resize-note',   (_, { id, x, y, width, height }) => {
     const win = openWindows.get(id);
-    if (win && !win.isDestroyed()) win.close();
+    if (!win || win.isDestroyed()) return;
+    win.setBounds({
+        x, y,
+        width:  Math.max(220, Math.round(width)),
+        height: Math.max(180, Math.round(height)),
+    });
 });
 
 // ---------------------------------------------------------------------------
@@ -254,7 +294,7 @@ app.whenReady().then(async () => {
             const welcome = {
                 id:       Date.now().toString(),
                 text:     '👋 Welcome to Sticky Notes!\n\nNotes are app-specific.\nOpen an app, then press\nCtrl+Shift+N to add a note.',
-                color:    '#fff9a3',
+                color:    '#f9ee74',
                 ownerApp: lastExternalApp === '__init__' ? 'desktop' : lastExternalApp,
                 x: 200, y: 150, width: 280, height: 240,
             };
@@ -264,6 +304,7 @@ app.whenReady().then(async () => {
             saved.forEach(note => createNoteWindow(note));
         }
 
+        warmUp();       // have the delete animation ready before it's needed
         console.log('[StickyNotes] ready. Notes:', loadNotes().length);
     } catch (err) {
         const { dialog } = require('electron');
@@ -271,5 +312,6 @@ app.whenReady().then(async () => {
     }
 });
 
+app.on('before-quit', () => { isQuitting = true; });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', e => e.preventDefault());

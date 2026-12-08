@@ -11,13 +11,16 @@ A lightweight, context-aware desktop sticky notes app built with **Electron**. N
 - **Persistent storage** — notes survive restarts; saved to disk automatically
 - **Smart editor**
   - Auto ordered lists (`1. ` → press Enter → `2.` continues)
-  - Auto bullet lists (`* ` or `- ` → press Enter → continues)
+  - Auto bullet lists (`* ` or `- ` becomes a round `•` → press Enter → continues)
   - Tab inserts 4 spaces; Backspace removes a full tab stop
   - Auto-close brackets: `()` `[]` `{}` `<>`
   - Skip-over closing bracket if already typed
   - No spell-check / grammar underlines
 - **Auto-focus** — cursor is ready to type the moment a new note opens
-- **Color themes** — 5 pastel color options per note
+- **Paper look** — slightly crooked sheets with grain, curled corners, soft shadows and handwriting
+- **Color themes** — 6 paper colors per note
+- **Titles** — optional heading at the top of each note
+- **Pen marks** — cross items out or box them in red marker
 - **Custom icon** — system tray + `.exe` use your icon
 - **Auto-start** — launches with Windows on login
 
@@ -88,10 +91,13 @@ Double-click `Sticky Notes.exe` to run. No installer needed — it's fully porta
 | **New note** | Right-click tray icon → **➕ New Note** |
 | **New note** | Double-click tray icon |
 | **New note** | `Ctrl + Shift + N` (global shortcut) |
-| **Delete note** | Click **✕** on the note |
-| **Move note** | Drag the title bar |
-| **Resize note** | Drag any edge or corner |
-| **Change color** | Click a color dot in the title bar |
+| **Delete note** | Click **✕** on the note or press `Alt + F4` — it crumples up and drops off the screen |
+| **Add a title** | Click just below the top strip |
+| **Cross out a line** | Click its bullet, press `Ctrl + D`, or use the **ab** button |
+| **Red box** | Right-click its bullet, press `Ctrl + B`, or use the red box button |
+| **Move note** | Drag the strip at the top |
+| **Resize note** | Drag the bottom-right corner |
+| **Change color** | Click a color dot at the top of the note |
 | **Quit app** | Right-click tray icon → **Quit** |
 
 ### Smart Editor Shortcuts
@@ -101,7 +107,8 @@ Double-click `Sticky Notes.exe` to run. No installer needed — it's fully porta
 | `Tab` | Insert 4 spaces |
 | `Backspace` | Delete full tab stop (up to 4 spaces) |
 | `Enter` on `1. text` | Auto-continues `2.`, `3.`, … |
-| `Enter` on `* text` | Auto-continues bullet list |
+| `-` or `*` then `Space` | Starts a `•` bullet list |
+| `Enter` on `• text` | Auto-continues bullet list |
 | `Enter` on empty list item | Exits list mode |
 | `(` `[` `{` `<` | Auto-closes the bracket pair |
 
@@ -115,6 +122,10 @@ sticky-notes/
 ├── note.html             # Note window HTML
 ├── note.css              # Note window styles
 ├── note.js               # Note window renderer (editor logic, IPC)
+├── marks.js              # Hand-drawn cross-outs and red boxes
+├── crumple-window.js     # Delete animation: transparent overlay window
+├── crumple.html          # Delete animation: canvas page
+├── crumple.js            # Delete animation: crumple and fall drawing
 ├── sticky-note-icon.png  # Source icon (PNG)
 ├── sticky-note-icon.ico  # Windows icon (ICO) — generated from PNG
 ├── package.json          # Project config and build scripts

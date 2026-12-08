@@ -7,27 +7,42 @@
 </head>
 
 <body>
-    <div id="titlebar">
-        <div id="drag-area">⠿ Sticky Note</div>
-        <div id="controls">
-            <div id="color-picker">
-                <span class="color-dot" style="background:#fff9a3" data-color="#fff9a3"></span>
-                <span class="color-dot" style="background:#ffcf77" data-color="#ffcf77"></span>
-                <span class="color-dot" style="background:#b5ead7" data-color="#b5ead7"></span>
-                <span class="color-dot" style="background:#c7ceea" data-color="#c7ceea"></span>
-                <span class="color-dot" style="background:#ffc8dd" data-color="#ffc8dd"></span>
+    <div id="note">
+        <!-- Shadows under the two bottom corners, which lift off the desktop -->
+        <div class="curl left"></div>
+        <div class="curl right"></div>
+
+        <div id="paper">
+            <div id="titlebar">
+                <div id="color-picker">
+                    <span class="color-dot" style="background:#f9ee74" data-color="#f9ee74"></span>
+                    <span class="color-dot" style="background:#fbc57e" data-color="#fbc57e"></span>
+                    <span class="color-dot" style="background:#c3eaa2" data-color="#c3eaa2"></span>
+                    <span class="color-dot" style="background:#e3d1f4" data-color="#e3d1f4"></span>
+                    <span class="color-dot" style="background:#f9c4da" data-color="#f9c4da"></span>
+                    <span class="color-dot" style="background:#bbe0f6" data-color="#bbe0f6"></span>
+                </div>
+                <div id="actions">
+                    <button id="done-btn" title="Cross out (Ctrl+D)"><s>ab</s></button>
+                    <button id="box-btn" title="Red box (Ctrl+B)"><span></span></button>
+                    <button id="delete-btn" title="Delete note">✕</button>
+                </div>
             </div>
-            <button id="delete-btn" title="Delete note">✕</button>
+            <input id="note-title" maxlength="40" placeholder="Title" spellcheck="false" autocomplete="off">
+            <div id="editor">
+                <textarea id="note-text" placeholder="Type your note..."
+                    spellcheck="false"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    autocomplete="off"
+                    data-gramm="false"
+                    data-gramm_editor="false"
+                    data-enable-grammarly="false"></textarea>
+                <svg id="marks"></svg>
+            </div>
+            <div id="resize-grip" title="Resize"></div>
         </div>
     </div>
-    <textarea id="note-text" placeholder="Type your note..."
-        spellcheck="false"
-        autocorrect="off"
-        autocapitalize="off"
-        autocomplete="off"
-        data-gramm="false"
-        data-gramm_editor="false"
-        data-enable-grammarly="false"></textarea>
     <script src="note.js"></script>
 </body>
 
