@@ -16,6 +16,10 @@
             "note.js",
             "note.html",
             "note.css",
+            "marks.js",
+            "crumple-window.js",
+            "crumple.html",
+            "crumple.js",
             "sticky-note-icon.ico"
         ],
         "win": {
